@@ -1,0 +1,47 @@
+name: MyCar
+options:
+  bundleIdPrefix: com.mycar
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MyCar-iPad:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: iPadApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mycar.ipad
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar uses local peer-to-peer networking to connect your iPhone and iPad."
+        INFOPLIST_KEY_NSBonjourServices:
+          - "_mycar._tcp"
+          - "_mycar._udp"
+          - "_airplay._tcp"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar uses Bluetooth to discover and pair your iPhone offline."
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+
+  MyCar-Bridge:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: iPhoneApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mycar.bridge
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_NSCameraUsageDescription: "MyCar Bridge uses the camera to scan the pairing QR code on your iPad."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar Bridge uses local peer-to-peer networking to connect to your iPad."
+        INFOPLIST_KEY_NSBonjourServices:
+          - "_mycar._tcp"
+          - "_mycar._udp"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar Bridge uses Bluetooth to discover and pair with your iPad offline."
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
