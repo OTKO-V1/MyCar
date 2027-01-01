@@ -3,6 +3,16 @@ options:
   bundleIdPrefix: com.mycar
   deploymentTarget:
     iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    DEVELOPMENT_TEAM: ""
+
 targets:
   MyCar-iPad:
     type: application
@@ -15,15 +25,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.mycar.ipad
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar uses local peer-to-peer networking to connect your iPhone and iPad."
         INFOPLIST_KEY_NSBonjourServices:
-          - "_mycar._tcp"
-          - "_mycar._udp"
+          - "_mycar-link._tcp"
+          - "_mycar-link._udp"
           - "_airplay._tcp"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar uses Bluetooth to discover and pair your iPhone offline."
-        CODE_SIGN_IDENTITY: ""
-        CODE_SIGNING_REQUIRED: "NO"
-        CODE_SIGNING_ALLOWED: "NO"
 
   MyCar-Bridge:
     type: application
@@ -36,12 +44,10 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.mycar.bridge
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_NSCameraUsageDescription: "MyCar Bridge uses the camera to scan the pairing QR code on your iPad."
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar Bridge uses local peer-to-peer networking to connect to your iPad."
         INFOPLIST_KEY_NSBonjourServices:
-          - "_mycar._tcp"
-          - "_mycar._udp"
+          - "_mycar-link._tcp"
+          - "_mycar-link._udp"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar Bridge uses Bluetooth to discover and pair with your iPad offline."
-        CODE_SIGN_IDENTITY: ""
-        CODE_SIGNING_REQUIRED: "NO"
-        CODE_SIGNING_ALLOWED: "NO"
