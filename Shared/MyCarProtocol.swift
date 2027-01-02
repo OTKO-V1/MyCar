@@ -40,7 +40,7 @@ final class MyCarSessionManager: NSObject, ObservableObject {
         
         let deviceName = isHost ? "MyCar-iPad-\(randomCode)" : "MyCar-iPhone"
         self.peerID = MCPeerID(displayName: deviceName)
-        self.session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
+        self.session = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .none)
         
         super.init()
         self.session.delegate = self
@@ -51,26 +51,34 @@ final class MyCarSessionManager: NSObject, ObservableObject {
     }
     
     func startAdvertising() {
+        advertiser?.stopAdvertisingPeer()
         let info = ["code": sessionCode]
         advertiser = MCNearbyServiceAdvertiser(peer: peerID, discoveryInfo: info, serviceType: Self.serviceType)
         advertiser?.delegate = self
         advertiser?.startAdvertisingPeer()
-        statusMessage = "Waiting for iPhone (Code: \(sessionCode))..."
+        DispatchQueue.main.async {
+            self.statusMessage = "Advertising Code: \(self.sessionCode) (Wi-Fi/BT on)"
+        }
     }
     
     func connectWithQRCode(_ scannedString: String) {
-        guard scannedString.hasPrefix("MYCAR:") else {
-            statusMessage = "Invalid QR Code"
+        let cleaned = scannedString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.hasPrefix("MYCAR:") else {
+            DispatchQueue.main.async {
+                self.statusMessage = "Invalid QR: \(cleaned)"
+            }
             return
         }
-        let code = String(scannedString.dropFirst(6))
+        let code = String(cleaned.dropFirst(6))
         self.targetCode = code
         
         browser?.stopBrowsingForPeers()
         browser = MCNearbyServiceBrowser(peer: peerID, serviceType: Self.serviceType)
         browser?.delegate = self
         browser?.startBrowsingForPeers()
-        statusMessage = "Searching via Bluetooth & Peer-to-Peer Wi-Fi..."
+        DispatchQueue.main.async {
+            self.statusMessage = "Searching for iPad \(code)..."
+        }
     }
     
     func sendPacket(_ packet: MyCarPacket) {
@@ -100,7 +108,16 @@ extension MyCarSessionManager: MCNearbyServiceAdvertiserDelegate {
                     didReceiveInvitationFromPeer peerID: MCPeerID,
                     withContext context: Data?,
                     invitationHandler: @escaping (Bool, MCSession?) -> Void) {
+        DispatchQueue.main.async {
+            self.statusMessage = "Accepting invite from \(peerID.displayName)..."
+        }
         invitationHandler(true, session)
+    }
+    
+    func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didNotStartAdvertisingPeer error: Error) {
+        DispatchQueue.main.async {
+            self.statusMessage = "Advertise Error: \(error.localizedDescription)"
+        }
     }
 }
 
@@ -108,15 +125,26 @@ extension MyCarSessionManager: MCNearbyServiceBrowserDelegate {
     func browser(_ browser: MCNearbyServiceBrowser,
                  foundPeer peerID: MCPeerID,
                  withDiscoveryInfo info: [String: String]?) {
-        if let code = info?["code"], code == targetCode {
-            browser.invitePeer(peerID, to: session, withContext: nil, timeout: 15)
+        let foundCode = info?["code"] ?? ""
+        if foundCode == targetCode || peerID.displayName.contains(targetCode ?? "NONE") {
             DispatchQueue.main.async {
-                self.statusMessage = "Pairing with iPad..."
+                self.statusMessage = "Found \(peerID.displayName), inviting..."
+            }
+            browser.invitePeer(peerID, to: session, withContext: nil, timeout: 20)
+        } else {
+            DispatchQueue.main.async {
+                self.statusMessage = "Saw \(peerID.displayName) (waiting for \(self.targetCode ?? ""))"
             }
         }
     }
     
     func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
+    
+    func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
+        DispatchQueue.main.async {
+            self.statusMessage = "Browse Error: \(error.localizedDescription)"
+        }
+    }
 }
 
 extension MyCarSessionManager: MCSessionDelegate {
@@ -130,14 +158,14 @@ extension MyCarSessionManager: MCSessionDelegate {
                 self.advertiser?.stopAdvertisingPeer()
                 self.browser?.stopBrowsingForPeers()
             case .connecting:
-                self.statusMessage = "Establishing offline link..."
+                self.statusMessage = "Connecting to \(peerID.displayName)..."
             case .notConnected:
                 self.isConnected = false
                 self.connectedDeviceName = ""
                 if self.isHost {
                     self.startAdvertising()
                 } else {
-                    self.statusMessage = "Connection lost. Scan QR again."
+                    self.statusMessage = "Disconnected. Scan QR again."
                 }
             @unknown default:
                 break
