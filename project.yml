@@ -1,60 +1,68 @@
-name: MyCar
-options:
-  bundleIdPrefix: com.mycar
-  deploymentTarget:
-    iOS: "16.0"
-settings:
-  base:
-    SWIFT_VERSION: "5.0"
-    GENERATE_INFOPLIST_FILE: "YES"
-    TARGETED_DEVICE_FAMILY: "1,2"
-    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
-    CODE_SIGN_IDENTITY: ""
-    CODE_SIGNING_REQUIRED: "NO"
-    CODE_SIGNING_ALLOWED: "NO"
-    DEVELOPMENT_TEAM: ""
+name: Build MyCar IPAs
 
-targets:
-  MyCar-iPad:
-    type: application
-    platform: iOS
-    sources:
-      - path: Shared
-      - path: iPadApp
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mycar.ipad
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        INFOPLIST_KEY_CFBundleDisplayName: "MyCar"
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
-        INFOPLIST_KEY_UILaunchScreen_Generation: true
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar uses local peer-to-peer networking to connect your iPhone and iPad."
-        INFOPLIST_KEY_NSBonjourServices:
-          - "_mycar-link._tcp"
-          - "_mycar-link._udp"
-          - "_airplay._tcp"
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar uses Bluetooth to discover and pair your iPhone offline."
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-  MyCar-Bridge:
-    type: application
-    platform: iOS
-    sources:
-      - path: Shared
-      - path: iPhoneApp
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mycar.bridge
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        INFOPLIST_KEY_CFBundleDisplayName: "MyCar Bridge"
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
-        INFOPLIST_KEY_UILaunchScreen_Generation: true
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
-        INFOPLIST_KEY_NSCameraUsageDescription: "MyCar Bridge uses the camera to scan the pairing QR code on your iPad."
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "MyCar Bridge uses local peer-to-peer networking to connect to your iPad."
-        INFOPLIST_KEY_NSBonjourServices:
-          - "_mycar-link._tcp"
-          - "_mycar-link._udp"
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "MyCar Bridge uses Bluetooth to discover and pair with your iPad offline."
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Verify Folder Structure
+        run: ls -la && ls -la Shared iPadApp iPhoneApp
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build MyCar-iPad (Unsigned)
+        run: |
+          xcodebuild -project MyCar.xcodeproj \
+            -scheme MyCar-iPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" > ipad_build.log 2>&1 || (tail -n 60 ipad_build.log && exit 1)
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MyCar-iPad.app Payload/
+          zip -r MyCar-iPad.ipa Payload
+          rm -rf Payload
+
+      - name: Build MyCar-Bridge (Unsigned)
+        run: |
+          xcodebuild -project MyCar.xcodeproj \
+            -scheme MyCar-Bridge \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" > bridge_build.log 2>&1 || (tail -n 60 bridge_build.log && exit 1)
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MyCar-Bridge.app Payload/
+          zip -r MyCar-Bridge.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyCar-IPAs-${{ matrix.os }}
+          path: |
+            MyCar-iPad.ipa
+            MyCar-Bridge.ipa
