@@ -1,0 +1,31 @@
+name: Auto-Retry Failed macOS Build
+
+on:
+  workflow_run:
+    workflows: ["Build MyCar IPAs"]
+    types:
+      - completed
+
+jobs:
+  retry-if-failed:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Wait 60 seconds for runner pool
+        run: sleep 60
+
+      - name: Re-run Build MyCar IPAs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          ATTEMPT="${{ github.event.workflow_run.run_attempt }}"
+          echo "Run $RUN_ID failed on attempt $ATTEMPT. Checking retry limit..."
+          if [ "$ATTEMPT" -lt 6 ]; then
+            gh run rerun "$RUN_ID" --repo "${{ github.repository }}"
+            echo "Triggered automatic re-run!"
+          else
+            echo "Reached max 5 automatic retries."
+          fi
