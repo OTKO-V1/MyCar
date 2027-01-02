@@ -1,0 +1,61 @@
+name: Build MyCar IPAs
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build MyCar-iPad (Unsigned)
+        run: |
+          xcodebuild -project MyCar.xcodeproj \
+            -scheme MyCar-iPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" > ipad_build.log 2>&1 || (grep -E "error:|FAILED" -C 5 ipad_build.log || tail -n 50 ipad_build.log; exit 1)
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MyCar-iPad.app Payload/
+          zip -r MyCar-iPad.ipa Payload
+          rm -rf Payload
+
+      - name: Build MyCar-Bridge (Unsigned)
+        run: |
+          xcodebuild -project MyCar.xcodeproj \
+            -scheme MyCar-Bridge \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" > bridge_build.log 2>&1 || (grep -E "error:|FAILED" -C 5 bridge_build.log || tail -n 50 bridge_build.log; exit 1)
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MyCar-Bridge.app Payload/
+          zip -r MyCar-Bridge.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v5
+        with:
+          name: MyCar-IPAs
+          path: |
+            MyCar-iPad.ipa
+            MyCar-Bridge.ipa
