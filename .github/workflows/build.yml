@@ -7,11 +7,7 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-13, macos-14]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -61,7 +57,7 @@ jobs:
       - name: Upload IPAs
         uses: actions/upload-artifact@v5
         with:
-          name: MyCar-IPAs-${{ matrix.os }}
+          name: MyCar-IPAs
           path: |
             MyCar-iPad.ipa
             MyCar-Bridge.ipa
