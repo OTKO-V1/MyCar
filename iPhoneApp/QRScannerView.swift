@@ -16,6 +16,8 @@ struct QRScannerView: UIViewControllerRepresentable {
 final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onCodeScanned: ((String) -> Void)?
     private var captureSession: AVCaptureSession?
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var hasScanned = false
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -35,10 +37,11 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
             metadataOutput.metadataObjectTypes = [.qr]
         }
         
-        let previewLayer = AVCaptureVideoPreviewLayer(session: session)
-        previewLayer.frame = view.layer.bounds
-        previewLayer.videoGravity = .resizeAspectFill
-        view.layer.addSublayer(previewLayer)
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.frame = view.bounds
+        preview.videoGravity = .resizeAspectFill
+        view.layer.addSublayer(preview)
+        self.previewLayer = preview
         
         self.captureSession = session
         DispatchQueue.global(qos: .userInitiated).async {
@@ -46,13 +49,21 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         }
     }
     
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+    }
+    
     func metadataOutput(_ output: AVCaptureMetadataOutput,
                         didOutput metadataObjects: [AVMetadataObject],
                         from connection: AVCaptureConnection) {
-        if let metadataObject = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
-           let stringValue = metadataObject.stringValue {
-            captureSession?.stopRunning()
-            onCodeScanned?(stringValue)
-        }
+        guard !hasScanned,
+              let metadataObject = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              let stringValue = metadataObject.stringValue else { return }
+        
+        hasScanned = true
+        captureSession?.stopRunning()
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        onCodeScanned?(stringValue)
     }
 }
